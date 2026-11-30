@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="STM32 bare-metal firmware experiments exploring microcontroller hardware and GPIO.">
+  <meta name="description" content="A self-built STM32F103 bare-metal firmware project with custom build configuration, linker scripts, GPIO, UART, and bootloader work.">
   <link rel="canonical" href="https://jobottherobot.github.io/projects/stm32-bare-metal.html">
   <meta name="robots" content="index, follow">
   <meta property="og:type" content="article">
   <meta property="og:title" content="STM32 Bare Metal | Joseph B. Evans">
-  <meta property="og:description" content="Small STM32 firmware experiments focused on understanding microcontrollers close to the hardware.">
+  <meta property="og:description" content="A self-built STM32F103 bare-metal firmware project developed entirely in VS Code.">
   <meta property="og:url" content="https://jobottherobot.github.io/projects/stm32-bare-metal.html">
   <meta name="twitter:card" content="summary">
   <title>STM32 Bare Metal | Joseph B. Evans</title>
@@ -18,8 +18,84 @@
   <header class="site-header"><div class="container nav-wrap"><a class="wordmark" href="../index.html">JBE<span>.</span></a><nav class="site-nav"><a href="../index.html">Home</a><a class="active" href="../projects.html">Projects</a><a href="../about.html">About</a><a href="../resume.html">Resume</a><a class="nav-cta" href="../about.html#contact">Let’s connect <span>↗</span></a></nav></div></header>
   <main class="project-page-main container">
     <a class="text-link" href="../projects.html">← Back to projects</a>
-    <section class="case-header project-case-header"><p class="page-label">Embedded / Firmware</p><h1>STM32 Bare Metal</h1><p class="lede">Hands-on STM32 firmware experiments focused on understanding how microcontrollers work close to the hardware.</p><div class="case-meta"><div><strong>Status</strong><span>Experiments / ongoing learning</span></div><div><strong>Role</strong><span>Firmware Developer</span></div><div><strong>Timeline</strong><span>2026</span></div><div><strong>Tools</strong><span>STM32 · Embedded C · STM32CubeIDE · GPIO</span></div></div></section>
-    <section class="project-case-body"><section><h2>Technical details</h2><p>My experiments include basic GPIO output, such as driving LEDs on an STM32F103 Nucleo board. I’ve also used STM32 microcontrollers in larger firmware projects.</p></section><section><h2>Design decisions</h2><p>I use small, focused exercises to understand MCU behavior and how code interacts with hardware, keeping each experiment easier to debug.</p></section><section><h2>Challenges &amp; results</h2><p>The visible result so far is a basic hardware demonstration. I’ll document source code and tests as I organize the experiments.</p></section></section>
+    <section class="case-header project-case-header"><p class="page-label">Embedded / Firmware</p><h1>STM32 Bare Metal</h1><p class="lede">An ongoing STM32F103 firmware project built from the ground up in VS Code. I wrote the build configuration, custom linker scripts, startup flow, and register-level peripheral code to understand the complete path from source code to a running application.</p><div class="case-meta"><div><strong>Status</strong><span>Experiments / ongoing learning</span></div><div><strong>Role</strong><span>Firmware Developer</span></div><div><strong>Timeline</strong><span>January-March 2026</span></div><div><strong>Tools</strong><span>STM32</span></div><div><strong>GitHub</strong><span><a href="https://github.com/JobotTheRobot/STM32-BareMetal" target="_blank" rel="noopener noreferrer">STM32-BareMetal ↗</a></span></div></div></section>
+    <div class="project-case-body">
+      <section><h2>Overview</h2><div class="project-media-row">
+        <div class="project-media-copy"><p>I started this project because I wanted to understand what is actually happening inside an STM32 when a program configures a pin, sends a byte, or starts running after reset. Rather than begin with generated initialization code, I worked through the device documentation and wrote the pieces myself in VS Code.</p><p>A lot of the process involved reading the STM32F10xxx reference manual, RM0008, and checking my code against the register descriptions, memory maps, and startup requirements. The first experiments focus on GPIO, then build toward UART communication and a bootloader. Each step gives me a smaller system to test before adding another layer.</p></div>
+        <figure class="project-gallery-item project-media-figure"><img src="../pictures/stm32-bare-metal/stm32-devboard.jpg" alt="STM32 Nucleo development board used for bare-metal experiments"><figcaption>STM32 Nucleo development board used for the experiments.</figcaption></figure>
+      </div></section>
+      <section><h2>Clock and GPIO setup</h2><p>Before a GPIO pin can be used, its peripheral clock must be enabled. The program enables the clocks for GPIOA and GPIOC, configures the output pin for the LED, and configures the input pin used by the button.</p><pre class="project-code-block"><code><span class="c-keyword">RCC_APB2ENR</span> |= (<span class="c-number">1U</span> &lt;&lt; RCC_APB2ENR_IOPAEN_BIT);
+<span class="c-keyword">RCC_APB2ENR</span> |= (<span class="c-number">1U</span> &lt;&lt; RCC_APB2ENR_IOPCEN_BIT);
+
+<span class="c-keyword">GPIOA_CRL</span> &amp;= ~(<span class="c-keyword">GPIO_CRL_PIN_MASK</span> &lt;&lt; GPIO_CRL_PIN5_SHIFT);
+<span class="c-keyword">GPIOA_CRL</span> |=  (<span class="c-keyword">GPIO_CRL_OUTPUT_2MHZ_PP</span> &lt;&lt; GPIO_CRL_PIN5_SHIFT);
+
+<span class="c-keyword">GPIOC_CRH</span> &amp;= ~(<span class="c-keyword">GPIO_CRH_PIN_MASK</span> &lt;&lt; GPIO_CRH_PIN13_SHIFT);
+<span class="c-keyword">GPIOC_CRH</span> |=  (<span class="c-keyword">GPIO_CRH_INPUT_FLOATING</span> &lt;&lt; GPIO_CRH_PIN13_SHIFT);</code></pre><p>This setup is intentionally explicit. Each register write corresponds to a hardware decision: which bus supplies the peripheral clock, which pin is being configured, and whether that pin behaves as an input or output.</p></section>
+      <section><h2>Building without an IDE-generated project</h2><p>I did not use STM32CubeIDE to generate the project or manage the build. I worked entirely in VS Code and assembled the project pieces myself. That meant deciding how the source files should be organized, how startup code should enter <code>main()</code>, which compiler and linker options were required, and how the final firmware image should be produced for the STM32.</p><p>I wanted to see every step instead of having the project hidden behind a graphical configuration tool. When I change the source, I can follow it through compilation, linking, image generation, and programming the board. That made build errors and memory-layout problems part of the learning process too.</p></section>
+      <section><h2>Custom linker script</h2><p>The linker script was one of the parts I wrote myself. It defines the memory model that the firmware runs within. I used the RM0008 memory map to set the flash and RAM regions, place the interrupt vector table at the beginning of flash, and assign code, read-only data, initialized data, and zero-initialized data to their appropriate locations.</p><pre class="project-code-block"><code><span class="c-keyword">MEMORY</span> {
+    FLASH (<span class="c-keyword">rx</span>) : ORIGIN = <span class="c-number">0x08000000</span>, LENGTH = <span class="c-number">128K</span>
+    RAM   (<span class="c-keyword">rwx</span>) : ORIGIN = <span class="c-number">0x20000000</span>, LENGTH = <span class="c-number">20K</span>
+}
+
+<span class="c-keyword">SECTIONS</span> {
+    .isr_vector : {
+        KEEP(*(.isr_vector))
+    } &gt; FLASH
+
+    .text : {
+        *(.text*)
+        *(.rodata*)
+    } &gt; FLASH
+
+    .data : { *(.data*) } &gt; RAM AT &gt; FLASH
+    .bss  : { *(.bss*)  } &gt; RAM
+}</code></pre><p>The vector table placement is especially important because it gives the microcontroller the initial stack pointer and reset handler address it needs after reset. The separate flash load address for <code>.data</code> also reflects how initialized variables are stored in nonvolatile memory and copied into RAM during startup.</p></section>
+      <section><h2>Startup and application flow</h2><p>Before the application reaches <code>main()</code>, the firmware needs a valid stack, an interrupt vector table, and startup code that prepares the memory sections. I treated that sequence as part of the system I was building, rather than assuming it was handled by an IDE template.</p><p>The startup path establishes the initial machine state, copies initialized data into RAM, clears the BSS section, and then transfers control to the application. Understanding that boundary also connects directly to the bootloader work later in the project, because the bootloader must start an application that expects the same vector-table and memory-layout assumptions.</p></section>
+      <section><h2>Reading inputs and controlling outputs</h2><p>Once the pins are configured, the main loop reads the button input and controls the LED through the GPIO bit set/reset register. Using BSRR keeps the output operation targeted to a single pin instead of requiring a read-modify-write operation on the entire output register.</p><pre class="project-code-block"><code><span class="c-keyword">while</span> (<span class="c-number">1</span>) {
+    <span class="c-keyword">GPIOA_BSRR</span> = (<span class="c-number">1U</span> &lt;&lt; LED_PIN);        <span class="c-comment">// set LED</span>
+    delay(delay_time);
+
+    <span class="c-keyword">GPIOA_BSRR</span> = (<span class="c-number">1U</span> &lt;&lt; (LED_PIN + <span class="c-number">16</span>)); <span class="c-comment">// reset LED</span>
+    delay(delay_time);
+}</code></pre><p>The result is simple, but the exercise exposes the complete path from firmware to hardware: the program writes a register, the microcontroller changes a GPIO output, and the board's LED responds.</p></section>
+      <section><h2>UART initialization</h2><p>The UART work follows the same sequence as the GPIO experiments. First I enable the clocks for the GPIO port, alternate-function controller, and UART peripheral. Then I configure the transmit pin for alternate-function push-pull output, configure the receive pin as an input, load the baud-rate divider, and enable the transmitter and receiver.</p><pre class="project-code-block"><code><span class="c-keyword">RCC_APB2ENR</span> |= RCC_APB2ENR_IOPAEN
+                 | RCC_APB2ENR_AFIOEN
+                 | RCC_APB2ENR_USART1EN;
+
+<span class="c-keyword">GPIOA_CRH</span> &amp;= ~GPIO_CRH_PIN_MASK;
+<span class="c-keyword">GPIOA_CRH</span> |= (GPIO_CRH_OUTPUT_50MHZ_AF_PP
+                &lt;&lt; GPIO_CRH_PIN9_SHIFT);  <span class="c-comment">// TX</span>
+<span class="c-keyword">GPIOA_CRH</span> |= (GPIO_CRH_INPUT_FLOATING
+                &lt;&lt; GPIO_CRH_PIN10_SHIFT); <span class="c-comment">// RX</span>
+
+<span class="c-keyword">USART1_BRR</span> = UART_BRR_VALUE;
+<span class="c-keyword">USART1_CR1</span> = USART_CR1_UE
+                | USART_CR1_TE
+                | USART_CR1_RE;</code></pre><p>This initialization is the part that makes the later polling loops meaningful. Without the peripheral clock, correct pin modes, baud-rate configuration, and enabled control bits, the UART status flags would never represent a usable serial link.</p></section>
+      <section><h2>UART transmit and receive</h2><p>After initialization, I separated the data path into small transmit and receive operations. The transmit function waits for the transmit data register to become empty before writing a byte. The receive function waits for the receive-not-empty flag, then reads the received byte from the data register.</p><pre class="project-code-block"><code><span class="c-keyword">void</span> uart_write(<span class="c-keyword">char</span> data) {
+    <span class="c-keyword">while</span> (!(<span class="c-keyword">USART1_SR</span> &amp; USART_SR_TXE)) {
+        <span class="c-comment">/* wait until USART1 can accept data */</span>
+    }
+    <span class="c-keyword">USART1_DR</span> = data;
+}
+
+<span class="c-keyword">char</span> uart_read(<span class="c-keyword">void</span>) {
+    <span class="c-keyword">while</span> (!(<span class="c-keyword">USART1_SR</span> &amp; USART_SR_RXNE)) {
+        <span class="c-comment">/* wait for a received byte */</span>
+    }
+    <span class="c-keyword">return</span> <span class="c-keyword">USART1_DR</span>;
+}</code></pre><p>Keeping the operations small makes the communication path easier to test. I can send known characters, inspect the result on a serial terminal, and then build higher-level messages on top of the same register-level functions.</p></section>
+      <section><h2>Bootloader</h2><p>The project also includes a bootloader. At startup, the firmware checks the button state. When the bootloader condition is met, it calls <code>jump_to_app(APP_BASE)</code> instead of continuing through the normal application path.</p><pre class="project-code-block"><code><span class="c-keyword">if</span> ((<span class="c-keyword">GPIOC_IDR</span> &amp; (<span class="c-number">1U</span> &lt;&lt; BUTTON_PIN))) {
+    jump_to_app(APP_BASE);
+}</code></pre><p>Jumping into the application is based on the application's vector table. The bootloader locates the application's initial stack pointer and reset handler, loads the stack pointer, and branches to the application's reset address. That makes the memory layout and startup sequence part of the firmware design, not just build-system details.</p><pre class="project-code-block"><code><span class="c-keyword">uint32_t</span> app_stack = *(<span class="c-keyword">uint32_t</span> *)APP_BASE;
+<span class="c-keyword">uint32_t</span> app_reset = *(<span class="c-keyword">uint32_t</span> *)(APP_BASE + <span class="c-number">4U</span>);
+
+set_main_stack_pointer(app_stack);
+((<span class="c-keyword">app_entry_t</span>)app_reset)();</code></pre><p>This provides the foundation for a future update workflow in which the bootloader can remain available while the application is replaced independently.</p></section>
+      <section><h2>Why bare metal?</h2><p>Working without HAL code or an RTOS has made me slow down and understand the parts that are easy to overlook. I have spent time reading the RM0008 reference manual, tracing register fields, checking the memory map, and comparing the result against what the board actually does.</p><p>That process has been more useful to me than simply getting an LED to blink. It has helped me connect the startup code, linker script, peripheral registers, serial communication, and application code into one system. I am using the same foundation in the motor-control firmware and hardware projects I am building elsewhere.</p></section>
+      <section><h2>Challenges &amp; results</h2><p>The hardest part has been turning documentation into a working program. A single incorrect bit field, pin mode, memory address, or startup assumption can prevent the firmware from running, so debugging often means going back to the reference manual and checking each step.</p><p>The current result is a working set of GPIO, UART, and bootloader experiments built from my own project configuration and tested on the STM32 development board. I plan to keep expanding the repository as I work through more peripherals and build a stronger understanding of the STM32 from the hardware level upward.</p><p>The source code and ongoing experiments are available in the <a href="https://github.com/JobotTheRobot/STM32-BareMetal" target="_blank" rel="noopener noreferrer">STM32-BareMetal GitHub repository</a>.</p></section>
+    </div>
   </main>
   <footer class="site-footer"><div class="container footer-grid"><div><a class="wordmark" href="../index.html">JBE<span>.</span></a><p>Engineering across hardware and software.</p></div><div class="footer-links"><a href="../projects.html">All projects</a><a href="mailto:josephbryantevans@gmail.com">Email</a></div><p class="copyright">© 2026 Joseph B. Evans</p></div></footer>
 </body>

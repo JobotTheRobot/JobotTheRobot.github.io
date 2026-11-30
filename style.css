@@ -176,8 +176,8 @@ h2 {
   object-fit: contain;
 }
 .hero-reference-media.hero-profile-photo {
-  width: min(330px, 100%);
-  max-width: 330px;
+  width: min(420px, 100%);
+  max-width: 420px;
   height: auto;
 }
 .hero-reference-image {
@@ -613,6 +613,23 @@ h2 {
   max-height: 360px;
   object-fit: contain;
 }
+.project-code-block {
+  margin: 24px 0;
+  overflow-x: auto;
+  padding: 20px 22px;
+  background: #1d2021;
+  border: 2px solid #3c3836;
+  border-radius: var(--small-radius);
+  box-shadow: 5px 5px 0 #d65d0e;
+  color: #ebdbb2;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .86rem;
+  line-height: 1.6;
+  white-space: pre;
+}
+.project-code-block .c-keyword { color: #fabd2f; }
+.project-code-block .c-number { color: #d3869b; }
+.project-code-block .c-comment { color: #928374; font-style: italic; }
 .project-photo-pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

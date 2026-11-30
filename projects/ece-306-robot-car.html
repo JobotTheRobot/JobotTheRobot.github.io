@@ -3,14 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="An autonomous and IoT-connected robot car built for ECE 306 at North Carolina State University.">
+  <meta name="description" content="An autonomous and IoT-connected robot car built for ECE 306 at North Carolina State University using state machines and interrupt-driven firmware.">
   <link rel="canonical" href="https://jobottherobot.github.io/projects/ece-306-robot-car.html">
   <meta name="robots" content="index, follow">
   <meta property="og:type" content="article">
   <meta property="og:title" content="Autonomous / IoT Robot Car | Joseph B. Evans">
-  <meta property="og:description" content="A course project applying embedded systems concepts to a mobile robot.">
+  <meta property="og:description" content="An embedded systems class project combining remote control, autonomous line following, state machines, and interrupt-driven firmware.">
   <meta property="og:url" content="https://jobottherobot.github.io/projects/ece-306-robot-car.html">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:image" content="https://jobottherobot.github.io/pictures/car/car-cover.jpg">
+  <meta name="twitter:card" content="summary_large_image">
   <title>Autonomous / IoT Robot Car | Joseph B. Evans</title>
   <link rel="stylesheet" href="../style.css">
 </head>
@@ -18,8 +19,149 @@
   <header class="site-header"><div class="container nav-wrap"><a class="wordmark" href="../index.html">JBE<span>.</span></a><nav class="site-nav"><a href="../index.html">Home</a><a class="active" href="../projects.html">Projects</a><a href="../about.html">About</a><a href="../resume.html">Resume</a><a class="nav-cta" href="../about.html#contact">Let’s connect <span>↗</span></a></nav></div></header>
   <main class="project-page-main container">
     <a class="text-link" href="../projects.html">← Back to projects</a>
-    <section class="case-header project-case-header"><p class="page-label">ECE 306 / Robotics</p><h1>Autonomous / IoT Robot Car</h1><p class="lede">An autonomous and IoT-connected robot car built for ECE 306 at NC State.</p><div class="case-meta"><div><strong>Status</strong><span>Completed</span></div><div><strong>Role</strong><span>Student Developer</span></div><div><strong>Timeline</strong><span>Completed</span></div><div><strong>Tools</strong><span>Embedded Systems · Robotics · IoT</span></div></div></section>
-    <section class="project-case-body"><section><h2>Technical details</h2><p>The project combined embedded programming with a mobile robot platform. Specific sensors, control logic, and communication features are not included here until I can verify them from the original project work.</p></section><section><h2>Design decisions</h2><p>The design was shaped by the available hardware and the course objectives for ECE 306.</p></section><section><h2>Challenges &amp; results</h2><p>The course project is complete. I’m still organizing the original implementation details, photos, and results for a fuller technical account.</p></section></section>
+    <section class="case-header project-case-header"><p class="page-label">ECE 306 / Robotics</p><h1>Autonomous / IoT Robot Car</h1><p class="lede">An embedded systems class project where I developed firmware for a mobile robot that could be remotely controlled for one part of the demo and autonomously follow a line for another.</p><div class="case-meta"><div><strong>Status</strong><span>Completed</span></div><div><strong>Role</strong><span>Embedded Systems Developer</span></div><div><strong>Timeline</strong><span>Completed</span></div><div><strong>Tools</strong><span>Embedded C · State Machines · Interrupt Service Routines · IoT</span></div><div><strong>GitHub</strong><span><a href="https://github.com/JobotTheRobot/Autonomous-IoT-Car" target="_blank" rel="noopener noreferrer">Autonomous-IoT-Car ↗</a></span></div></div></section>
+    <div class="project-case-body">
+      <section><h2>Overview</h2><div class="project-media-row">
+        <div class="project-media-copy"><p>I built this robot car for my embedded systems class, ECE 306 at NC State. It gave me a chance to bring together the hardware and firmware topics from the class in one project that had to react to commands, read sensors, and control motors in real time.</p><p>Demo day had two parts. First, I had to drive the car remotely. Then, it had to switch to autonomous mode and follow a line around the course. I built the software around those two tasks so I could work on each behavior separately and then connect them together.</p></div>
+        <figure class="project-gallery-item project-media-figure"><img src="../pictures/car/car-cover.jpg" alt="Autonomous and IoT robot car prepared for demonstration"><figcaption>The completed robot car used for the ECE 306 demonstration.</figcaption></figure>
+      </div></section>
+      <section><h2>Reading the datasheet and setting up the hardware</h2><p>I started with the MSP430FR2355 documentation and the car's board pinout. I turned the physical connections into named definitions in <code>ports.h</code>, including the four Timer_B motor outputs, the ADC inputs for the left and right line sensors, the switches, and the UART connections to the board and ESP32.</p><p>From there, I configured each pin's direction, resistor settings, peripheral function, and starting output state. For example, the motor pins had to be connected to Timer_B, while the switch pins needed pull-ups and falling-edge interrupts. I kept checking the datasheet to make sure the <code>PxSEL0</code>, <code>PxSEL1</code>, <code>PxDIR</code>, <code>PxREN</code>, and interrupt settings matched the function I wanted.</p><pre class="project-code-block"><code><span class="c-comment">/* P2.3: SW2 input with pull-up and falling-edge interrupt */</span>
+P2SEL0 &amp;= ~SW2;
+P2SEL1 &amp;= ~SW2;
+P2OUT  |=  SW2;
+P2DIR  &amp;= ~SW2;
+P2REN  |=  SW2;
+
+P2IES  |=  SW2;
+P2IFG  &amp;= ~SW2;
+P2IE   |=  SW2;
+
+<span class="c-comment">/* P6.0 through P6.4: Timer_B motor PWM outputs */</span>
+P6SEL0 |= R_FORWARD | L_FORWARD | R_REVERSE | L_REVERSE;
+P6SEL1 &amp;= ~(R_FORWARD | L_FORWARD | R_REVERSE | L_REVERSE);
+    P6DIR  |= R_FORWARD | L_FORWARD | R_REVERSE | L_REVERSE;</code></pre><p>Each of those register settings connected the software to a real pin on the car. If a selection bit was wrong, a motor output might stay in GPIO mode or a serial signal might never reach the ESP32, so this was one of the first places I learned to slow down and verify the documentation carefully.</p><p>I configured Timer_B3 in up mode to generate the motor PWM signals. Each motor direction had its own compare register, which let the movement code choose forward or reverse output and set the duty cycle for each side.</p><pre class="project-code-block"><code>TB3CTL = TBSSEL__SMCLK;
+TB3CTL |= MC__UP;
+TB3CTL |= TBCLR;
+
+PWM_PERIOD = WHEEL_PERIOD;
+TB3CCTL2 = OUTMOD_7;
+TB3CCTL3 = OUTMOD_7;
+TB3CCTL4 = OUTMOD_7;
+TB3CCTL5 = OUTMOD_7;
+
+RIGHT_FORWARD_SPEED = WHEEL_OFF;
+LEFT_FORWARD_SPEED  = WHEEL_OFF;
+RIGHT_REVERSE_SPEED = WHEEL_OFF;
+LEFT_REVERSE_SPEED  = WHEEL_OFF;</code></pre></section>
+      <section><h2>Organizing the firmware with state machines</h2><div class="project-media-row image-left">
+        <div class="project-media-copy"><p>State machines ended up being one of the main ways I kept the code manageable. I did not want remote commands, line-following decisions, and motor outputs all mixed together in one large loop, so I split the behavior into states with clear transitions.</p><p>The remote-control code handled commands from the ESP32 and turned them into movement. The autonomous code handled the line sensors and the route through the course. Having those paths separated made it much easier to test one behavior without accidentally changing the other.</p></div>
+        <figure class="project-gallery-item project-media-figure"><img src="../pictures/car/car-front.jpg" alt="Front view of the autonomous and IoT robot car"><figcaption>Front view of the robot car and its sensor-facing side.</figcaption></figure>
+      </div><pre class="project-code-block"><code><span class="c-keyword">case</span> STATE_ALIGN_ON_LINE:
+    <span class="c-keyword">if</span> (left_on_black &amp;&amp; !right_on_black) {
+        Motors_SetSpeed(<span class="c-number">40</span>, -<span class="c-number">40</span>);
+    } <span class="c-keyword">else if</span> (right_on_black &amp;&amp; !left_on_black) {
+        Motors_SetSpeed(-<span class="c-number">40</span>, <span class="c-number">40</span>);
+    } <span class="c-keyword">else if</span> (left_on_black &amp;&amp; right_on_black) {
+        Motors_Stop();
+        t0 = Time_Sequence;
+        state = STATE_READY_TO_FOLLOW;
+    } <span class="c-keyword">else</span> {
+        Motors_SetSpeed(-<span class="c-number">40</span>, <span class="c-number">40</span>);
+    }
+    <span class="c-keyword">break</span>;
+
+<span class="c-keyword">case</span> STATE_CIRCLE_FOLLOW:
+    Run_Line_Following();
+    <span class="c-keyword">if</span> ((<span class="c-keyword">unsigned int</span>)(Time_Sequence - t0) &gt;= TWO_LAP_TIME) {
+        Motors_Stop();
+        t0 = Time_Sequence;
+        state = STATE_EXIT_TO_CENTER;
+    }
+    <span class="c-keyword">break</span>;</code></pre><p>The state machine handled the full route: waiting, finding the line, pausing, lining up both sensors, following the circle, turning toward the center, and stopping. I used <code>Time_Sequence</code> for the timing, so the car could move between stages without blocking the rest of the program.</p></section>
+      <section><h2>Interrupt-driven events</h2><p>I also wrote interrupt service routines for the parts of the car that needed to react right away. Port interrupts handled the physical switches, timer interrupts kept the shared time base moving and handled debounce timing, and eUSCI interrupts moved serial data between the MSP430, the computer, and the ESP32.</p><p>The handlers recorded the event in a shared variable or ring buffer, then returned to the main program. The larger state machines could process the event in the normal foreground loop instead of putting all of that work inside the ISR.</p><pre class="project-code-block"><code><span class="c-comment">/* Port 4 ISR: SW1 event and debounce setup */</span>
+#pragma vector=PORT4_VECTOR
+__interrupt <span class="c-keyword">void</span> Port4_ISR(<span class="c-keyword">void</span>) {
+    <span class="c-keyword">if</span> (P4IFG &amp; SW1) {
+        P4IFG &amp;= ~SW1;
+        P4IE  &amp;= ~SW1;
+
+        switch_event = SW_1;
+        debounce_count_sw1 = <span class="c-number">0</span>;
+        debounce_active_sw1 = TRUE;
+
+        TB0CCTL1 &amp;= ~CCIFG;
+        TB0CCTL1 |= CCIE;
+        TB0CCR1 = TB0R + TB0CCR0_INTERVAL;
+    }
+}
+
+<span class="c-comment">/* Timer B0 ISR: 50 ms scheduling tick */</span>
+#pragma vector = TIMER0_B0_VECTOR
+__interrupt <span class="c-keyword">void</span> Timer0_B0_ISR(<span class="c-keyword">void</span>) {
+    system_tick_count++;
+    <span class="c-keyword">if</span> (Time_Sequence++ &gt; TIME_SEQUENCE_MAX) {
+        Time_Sequence = <span class="c-number">0</span>;
+    }
+    <span class="c-keyword">if</span> (display_count++ &gt;= TWO_HUNDRED_MS_COUNT) {
+        display_count = <span class="c-number">0</span>;
+        update_display = TRUE;
+    }
+    iot_wait++;
+    TB0CCR0 += TB0CCR0_INTERVAL;
+}</code></pre><p>The timer interrupt became the shared clock for line-following transitions, switch debounce, display refresh, and IoT timing. When a switch fired, its port ISR disabled that switch briefly and armed a timer compare interrupt. After the debounce period, the timer code enabled the switch interrupt again.</p></section>
+      <section><h2>Serial communication and remote control</h2><p>The remote-control path used two eUSCI UART channels. I configured both from SMCLK, selected the baud-rate settings, enabled receive interrupts, and used ring buffers so incoming bytes could be collected without stopping the main loop. The ESP32 handled the network connection, while the MSP430 read the commands and turned them into movement states.</p><pre class="project-code-block"><code><span class="c-keyword">void</span> Init_Serial_UCA0(<span class="c-keyword">unsigned char</span> baud) {
+    UCA0CTLW0  = UCSWRST;
+    UCA0CTLW0 |= UCSSEL__SMCLK;
+    UCA0BRW    = (baud == BAUD_115200) ? UCA_BRW_115200 : UCA_BRW_460800;
+    UCA0MCTLW  = (baud == BAUD_115200) ? UCA_MCTLW_115200 : UCA_MCTLW_460800;
+    UCA0CTLW0 &amp;= ~UCSWRST;
+    UCA0IE    |= UCRXIE;
+}
+
+#pragma vector = EUSCI_A0_VECTOR
+__interrupt <span class="c-keyword">void</span> eUSCI_A0_ISR(<span class="c-keyword">void</span>) {
+    <span class="c-keyword">switch</span> (__even_in_range(UCA0IV, <span class="c-number">0x08</span>)) {
+    <span class="c-keyword">case</span> <span class="c-number">2</span>:
+        IOT_2_PC[iot_rx_wr++] = UCA0RXBUF;
+        <span class="c-keyword">if</span> (iot_rx_wr &gt;= SMALL_RING_SIZE) iot_rx_wr = BEGINNING;
+        UCA1IE |= UCTXIE;
+        <span class="c-keyword">break</span>;
+    <span class="c-keyword">case</span> <span class="c-number">4</span>:
+        UCA0TXBUF = PC_2_IOT[direct_iot++];
+        <span class="c-keyword">if</span> (direct_iot &gt;= SMALL_RING_SIZE) direct_iot = BEGINNING;
+        <span class="c-keyword">break</span>;
+    <span class="c-keyword">default</span>:
+        <span class="c-keyword">break</span>;
+    }
+}</code></pre><p>After the bytes arrived, the foreground code assembled complete lines, checked the command format and PIN, selected the direction, and started either a timed movement state or the autonomous black-line sequence. Keeping transport in the ISR and command decisions in the main loop made the code easier to follow.</p></section>
+      <section><h2>Remote-control mode</h2><p>For the first demo-day challenge, I implemented the path that let the car receive commands and move in the requested direction. The command parser selected forward, reverse, or turn speeds, and the movement code converted those signed speed values into PWM outputs for the two motors.</p><p>I kept remote control in its own state so it could stop the motors or change modes without sharing a large block of logic with line following. It also gave me a straightforward way to test the motor outputs before adding the autonomous behavior.</p></section>
+      <section><h2>Autonomous line following</h2><div class="project-media-row">
+        <div class="project-media-copy"><p>The second demo-day challenge was autonomous line following. The car read the left and right ADC values, compared them with the black-line thresholds, and adjusted the motor outputs to steer back toward the line.</p><p>I also kept track of the last turn. When both sensors temporarily saw white, the car used that information to keep searching in the direction it had most recently turned instead of immediately giving up. The larger state machine handled the route, while this function handled the quick steering decisions.</p></div>
+        <figure class="project-gallery-item project-media-figure"><img src="../pictures/car/car-line-follow-course.png" alt="Robot car following a line on the demo course"><figcaption>Line-following portion of the ECE 306 demonstration.</figcaption></figure>
+      </div><pre class="project-code-block"><code><span class="c-keyword">void</span> Run_Line_Following(<span class="c-keyword">void</span>) {
+    <span class="c-keyword">static unsigned char</span> last_turn = <span class="c-number">0</span>;
+    <span class="c-keyword">unsigned char</span> left_on_black  = (ADC_Left_Detect  &gt; threshold_left);
+    <span class="c-keyword">unsigned char</span> right_on_black = (ADC_Right_Detect &gt; threshold_right);
+
+    <span class="c-keyword">if</span> (left_on_black &amp;&amp; !right_on_black) {
+        Motors_SetSpeed(<span class="c-number">80</span>, <span class="c-number">0</span>);
+        last_turn = <span class="c-number">1</span>;
+    } <span class="c-keyword">else if</span> (!left_on_black &amp;&amp; right_on_black) {
+        Motors_SetSpeed(<span class="c-number">0</span>, <span class="c-number">80</span>);
+        last_turn = <span class="c-number">2</span>;
+    } <span class="c-keyword">else if</span> (left_on_black &amp;&amp; right_on_black) {
+        Motors_SetSpeed(<span class="c-number">100</span>, <span class="c-number">100</span>);
+    } <span class="c-keyword">else if</span> (last_turn == <span class="c-number">1</span>) {
+        Motors_SetSpeed(-<span class="c-number">40</span>, <span class="c-number">60</span>);
+    } <span class="c-keyword">else if</span> (last_turn == <span class="c-number">2</span>) {
+        Motors_SetSpeed(<span class="c-number">60</span>, -<span class="c-number">40</span>);
+    } <span class="c-keyword">else</span> {
+        Motors_SetSpeed(-<span class="c-number">30</span>, -<span class="c-number">30</span>);
+    }
+}</code></pre><p>This function shows the actual control idea: sensor readings become a small set of steering cases, and each case becomes a pair of signed speed commands. The motor function then converts those commands into Timer_B duty cycles and makes sure that forward and reverse outputs are not enabled at the same time.</p></section>
+      <section><h2>Demo and results</h2><p>For the demo, the car responded to remote commands first and then ran the autonomous line-following sequence. The two modes gave me a useful way to show both the communication side and the sensor-driven side of the project.</p><p>Getting the whole system working meant connecting a lot of smaller pieces: pin setup, ADC readings, PWM motor control, timer scheduling, UART interrupts, command parsing, and state transitions.</p></section>
+      <section><h2>What I learned</h2><p>This project helped me see how the topics from ECE 306 fit together in a real embedded system. I had to follow an input from a physical pin or UART byte, through an interrupt or ADC reading, into a state transition, and finally into a motor command.</p><p>I also learned that a little structure goes a long way. Once the states and shared timing variables were clear, debugging became much more about following the path of one event through the program and less about guessing what the car was doing.</p><p>The implementation is available in the <a href="https://github.com/JobotTheRobot/Autonomous-IoT-Car" target="_blank" rel="noopener noreferrer">Autonomous-IoT-Car GitHub repository</a>.</p></section>
+    </div>
   </main>
   <footer class="site-footer"><div class="container footer-grid"><div><a class="wordmark" href="../index.html">JBE<span>.</span></a><p>Engineering across hardware and software.</p></div><div class="footer-links"><a href="../projects.html">All projects</a><a href="mailto:josephbryantevans@gmail.com">Email</a></div><p class="copyright">© 2026 Joseph B. Evans</p></div></footer>
 </body>
