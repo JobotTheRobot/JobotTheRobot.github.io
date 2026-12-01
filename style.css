@@ -692,6 +692,14 @@ h2 {
 .case-meta span { color: var(--muted); font-size: .72rem; margin-top: 3px; }
 .project-page-main { display: grid; gap: 32px; padding: 48px 0 110px; }
 .project-case-header { margin: 0; }
+.project-summary {
+  background: var(--paper);
+  border-left: 4px solid var(--turquoise-dark);
+  color: var(--muted);
+  margin: 0;
+  padding: 18px 22px;
+}
+.project-summary strong { color: var(--ink); font-family: var(--sans); font-size: .72rem; letter-spacing: .1em; margin-right: 8px; text-transform: uppercase; }
 .project-case-media {
   width: fit-content;
   max-width: 100%;
